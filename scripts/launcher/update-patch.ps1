@@ -123,8 +123,9 @@ $proxyPort = 7890
 $proxyType = "socks5"
 $localProxyObj = $null  # 显式初始化，兼容 StrictMode，避免无本地配置时引用未定义变量
 $localConfigFile = Join-Path $PatchDir "config.json"
+$hasLocalConfig = Test-Path $localConfigFile
 
-if (Test-Path $localConfigFile) {
+if ($hasLocalConfig) {
     try {
         $cfgJson = Get-Content -LiteralPath $localConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($cfgJson._version) { $localVersion = $cfgJson._version }
@@ -300,14 +301,31 @@ Remove-Item -LiteralPath $tempDir -Recurse -Force
 
 Write-Ok (T "Done")
 
-# 如果已经绑定了目标目录，尝试自动同步
-$installScript = Join-Path $RootDir "launcher\install-windows.ps1"
-if (-not (Test-Path $installScript)) {
-    $installScript = Join-Path $RootDir "scripts\launcher\install-windows.ps1"
+# 如果已经绑定了目标目录，尝试自动同步（兼容 Antigravity 与 Google Gemini 桌面端）
+if ((Test-Path (Join-Path $RootDir "app_path.txt")) -or (Test-Path (Join-Path $RootDir "agy_path.txt"))) {
+    $installScript = Join-Path $RootDir "launcher\install-windows.ps1"
+    if (-not (Test-Path $installScript)) {
+        $installScript = Join-Path $RootDir "scripts\launcher\install-windows.ps1"
+    }
+    if (Test-Path $installScript) {
+        try {
+            & $installScript -Mode SyncOnly -NoPause
+            Write-Ok (T "Synced")
+        } catch { }
+    }
 }
-if (Test-Path $installScript) {
-    & $installScript -Mode SyncOnly -NoPause
-    Write-Ok (T "Synced")
+
+if (Test-Path (Join-Path $RootDir "gemini_path.txt")) {
+    $geminiInstallScript = Join-Path $RootDir "launcher\install-gemini-windows.ps1"
+    if (-not (Test-Path $geminiInstallScript)) {
+        $geminiInstallScript = Join-Path $RootDir "scripts\launcher\install-gemini-windows.ps1"
+    }
+    if (Test-Path $geminiInstallScript) {
+        try {
+            & $geminiInstallScript -Mode SyncOnly -NoPause
+            Write-Ok (T "Synced")
+        } catch { }
+    }
 }
 
 if (-not $NoPause) {

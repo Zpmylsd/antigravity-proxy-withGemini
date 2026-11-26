@@ -175,6 +175,16 @@ if(WIN32)
     target_link_options(AntigravityLauncher PRIVATE -static-libstdc++ -static-libgcc -municode)
   endif()
 
+  # Google Gemini 桌面端专用防更新覆盖启动器（与 Gemini (代理).lnk 配套）
+  add_executable(GeminiLauncher WIN32
+    "src/launcher/GeminiLauncher.cpp"
+  )
+  target_compile_definitions(GeminiLauncher PRIVATE UNICODE _UNICODE)
+  target_link_libraries(GeminiLauncher PRIVATE shell32 ole32 comdlg32 advapi32 user32)
+  if(NOT MSVC AND STATIC_RUNTIME)
+    target_link_options(GeminiLauncher PRIVATE -static-libstdc++ -static-libgcc -municode)
+  endif()
+
   # ACP 启动包装器（Issue #164）：控制台程序，stdio 直接继承给真正的 Agent，
   # 注入同目录的 antigravity_proxy.dll / version.dll 后透传退出码。
   add_executable(agy-acp-proxy

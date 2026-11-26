@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  Antigravity-Proxy 编译脚本
 #  PowerShell Build Script for Windows
 # ============================================================
@@ -432,8 +432,8 @@ $configJson = @{
     # 子进程注入排除列表（大小写不敏感，支持子串匹配）
     child_injection_exclude = @()
     # 目标进程列表（空数组=注入所有子进程）
-    # 兼容 Antigravity 2.0 新增的 language_server.exe，同时覆盖 Antigravity CLI 的 agy.exe。
-    target_processes = @("agy.exe", "language_server.exe", "language_server_windows", "Antigravity.exe", "Antigravity IDE.exe", "node.exe")
+    # 兼容 Antigravity 2.0 新增的 language_server.exe、Antigravity CLI 的 agy.exe 以及 Google Gemini 桌面端。
+    target_processes = @("agy.exe", "language_server.exe", "language_server_windows", "Antigravity.exe", "Antigravity IDE.exe", "Gemini.exe", "GeminiAppLauncher.exe", "node.exe")
     proxy_rules = @{
         # 端口白名单: 仅代理 HTTP(80) 和 HTTPS(443)，空数组=代理所有端口
         allowed_ports = @(80, 443)
@@ -511,15 +511,17 @@ FAILED_PRECONDITION (code 400): User location is not supported for the API use.
 ### 1. 部署方式
 
 #### 方式 A：一键智能向导与防更新覆盖守护（推荐 ⭐）
-- **Windows 用户**：解压后直接双击根目录的 `setup.bat` 启动智能配置向导：
+- **Windows 用户（Antigravity）**：解压后直接双击根目录的 `setup.bat` 启动智能配置向导（排障体检可运行 `doctor.bat`）：
   - **原生防更新覆盖**：每次通过快捷方式启动时在 3 毫秒内自动比对，若客户端自动更新抹除了补丁，会瞬间自动热恢复。
   - **多语言与智能感知**：支持中文/英文/俄文自动检测与切换，自动识别 IDE 桌面端或 CLI 命令行端。
   - **在线更新与端口设置**：支持一键检查在线更新（自动保留代理配置），以及通过 `[P]` 选项随时查看或修改本地代理端口。
+- **Windows 用户（Google Gemini 桌面端）**：解压桌面版包（`*-ide-win-x64.zip`）后直接双击根目录的 `gemini-setup.bat` 一键创建「Gemini (代理)」防覆盖启动入口，或双击 `gemini-doctor.bat` 进行健康体检与修复。
 - **Linux / WSL 用户**：运行 `./setup.sh`（或 `bash launcher/install-linux.sh`）即可安装桌面菜单并启用防更新自愈守护。
 
 #### 方式 B：手动复制部署
 - Antigravity 桌面端/IDE：复制 `ide/` 内的全部文件（`version.dll`、`config.json`、`antigravity-proxy.vsix`）到主程序目录；
   Antigravity IDE 启动后若未安装配套插件，会提示一键安装（状态栏 + 可视化设置 + 更新后自动修复）。
+- Google Gemini 桌面端：复制 `ide/` 内的 `version.dll` 与 `config.json` 到 `Gemini.exe` 所在目录（无需 `.vsix`）。
 - Antigravity CLI：只复制 `cli/` 内的 `dbghelp.dll`、`antigravity_proxy.dll`、`agy-acp-proxy.exe` 与 `config.json` 到 `agy.exe` 目录。
 - 其它编辑器（Zed / JetBrains / VS Code）通过 ACP 使用 Antigravity：把 Agent 命令改为 `cli/agy-acp-proxy.exe`，
   参数写真正的 Agent（如 `agy.exe acp` 或 ACP Registry 的 `agy_acp_server.exe`），详见 docs/acp.md；
@@ -762,12 +764,17 @@ if ($launcherExeBuilt) {
     Copy-Item $launcherExeBuilt.FullName -Destination (Join-Path $LauncherOutDir "AntigravityLauncher.exe") -Force
     Write-Success "原生启动器 AntigravityLauncher.exe 已复制到 output\launcher"
 }
+$geminiLauncherBuilt = Get-ChildItem -Path $BuildDir -Recurse -Filter "GeminiLauncher.exe" | Select-Object -First 1
+if ($geminiLauncherBuilt) {
+    Copy-Item $geminiLauncherBuilt.FullName -Destination (Join-Path $LauncherOutDir "GeminiLauncher.exe") -Force
+    Write-Success "原生启动器 GeminiLauncher.exe 已复制到 output\launcher"
+}
 $launcherScriptsSrc = Join-Path $PSScriptRoot "scripts\launcher"
 if (Test-Path $launcherScriptsSrc) {
-    Get-ChildItem -Path $launcherScriptsSrc -File | Where-Object { $_.Name -notmatch '^setup\.(bat|sh)$' } | ForEach-Object {
+    Get-ChildItem -Path $launcherScriptsSrc -File | Where-Object { $_.Name -notmatch '^(setup|gemini-setup)\.(bat|sh)$' } | ForEach-Object {
         Copy-Item $_.FullName -Destination (Join-Path $LauncherOutDir $_.Name) -Force
     }
-    foreach ($entryFile in @("setup.bat", "setup.sh")) {
+    foreach ($entryFile in @("setup.bat", "setup.sh", "gemini-setup.bat")) {
         $eSrc = Join-Path $launcherScriptsSrc $entryFile
         if (Test-Path $eSrc) {
             Copy-Item $eSrc -Destination (Join-Path $OutputDir $entryFile) -Force
@@ -777,8 +784,16 @@ if (Test-Path $launcherScriptsSrc) {
         $oldPath = Join-Path $OutputDir $oldBat
         if (Test-Path $oldPath) { Remove-Item -LiteralPath $oldPath -Force -ErrorAction SilentlyContinue }
     }
-    Write-Success "跨平台智能配置向导套件 (setup.bat / setup.sh) 已同步到 output 目录"
+    Write-Success "跨平台智能配置向导套件 (setup.bat / gemini-setup.bat / setup.sh) 已同步到 output 目录"
 }
+$doctorScriptsSrc = Join-Path $PSScriptRoot "scripts"
+foreach ($docFile in @("doctor.bat", "doctor.ps1", "gemini-doctor.bat", "gemini-doctor.ps1")) {
+    $dSrc = Join-Path $doctorScriptsSrc $docFile
+    if (Test-Path $dSrc) {
+        Copy-Item $dSrc -Destination (Join-Path $OutputDir $docFile) -Force
+    }
+}
+Write-Success "体检与修复套件 (doctor.bat / gemini-doctor.bat) 已同步到 output 目录"
 
 # ============================================================
 # 步骤 10.6: 打包 IDE 配置插件 (VSIX)

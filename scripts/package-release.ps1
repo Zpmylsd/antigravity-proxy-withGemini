@@ -46,10 +46,10 @@ foreach ($relativePath in $requiredFiles) {
     }
 }
 
-# 一键部署 / 体检脚本随包发布：用户解压后双击 doctor.bat 即可完成部署，
+# 一键部署 / 体检脚本随包发布：用户解压后双击 doctor.bat / gemini-doctor.bat 即可完成体检部署，
 # 或在客户端自更新冲掉补丁后用 -Action Repair 补回。母本必须留在安装目录之外。
 $doctorScriptDir = Join-Path $Root "scripts"
-$doctorFiles = @("doctor.ps1", "doctor.bat")
+$doctorFiles = @("doctor.ps1", "doctor.bat", "gemini-doctor.ps1", "gemini-doctor.bat")
 foreach ($doctorFile in $doctorFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $doctorScriptDir $doctorFile) -PathType Leaf)) {
         throw "发布包缺少随包脚本: scripts\$doctorFile"
@@ -86,17 +86,20 @@ try {
             -Destination (Join-Path $productStage $product) -Recurse -Force
         Copy-Item -LiteralPath (Join-Path $OutputDir "config-web.html") -Destination $productStage -Force
         Copy-Item -LiteralPath (Join-Path $OutputDir "使用说明.md") -Destination $productStage -Force
-        # 主入口：#148 智能配置向导（setup.bat / setup.sh + launcher 套件）
+        # 主入口：#148 智能配置向导（setup.bat / gemini-setup.bat / setup.sh + launcher 套件）
         if (Test-Path -LiteralPath (Join-Path $OutputDir "launcher")) {
             Copy-Item -LiteralPath (Join-Path $OutputDir "launcher") -Destination (Join-Path $productStage "launcher") -Recurse -Force
         }
-        foreach ($entryFile in @("setup.bat", "setup.sh")) {
+        foreach ($entryFile in @("setup.bat", "setup.sh", "gemini-setup.bat")) {
             $bPath = Join-Path $OutputDir $entryFile
+            if (-not (Test-Path -LiteralPath $bPath)) {
+                $bPath = Join-Path $Root "scripts\launcher\$entryFile"
+            }
             if (Test-Path -LiteralPath $bPath) {
                 Copy-Item -LiteralPath $bPath -Destination $productStage -Force
             }
         }
-        # 排障工具：#155 体检 / 修复脚本（doctor.bat / doctor.ps1），与 setup.bat 并存、职责分离
+        # 排障工具：#155 体检 / 修复脚本（doctor.bat + gemini-doctor.bat 套件），与 setup 并存、职责分离
         foreach ($doctorFile in $doctorFiles) {
             Copy-Item -LiteralPath (Join-Path $doctorScriptDir $doctorFile) -Destination $productStage -Force
         }
