@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [string]$Version,
@@ -20,8 +20,8 @@ $normalizedVersion = $Version.Trim()
 if ($normalizedVersion.StartsWith("v", [System.StringComparison]::OrdinalIgnoreCase)) {
     $normalizedVersion = $normalizedVersion.Substring(1)
 }
-if ($normalizedVersion -notmatch '^\d+\.\d+(?:\.\d+)?$') {
-    throw "发布版本格式错误: $Version（应为 1.2 或 1.2.3）"
+if ($normalizedVersion -notmatch '^\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$') {
+    throw "发布版本格式错误: $Version（应为 1.2、1.2.3 或 1.2.3-beta.1）"
 }
 
 $tag = "v$normalizedVersion"

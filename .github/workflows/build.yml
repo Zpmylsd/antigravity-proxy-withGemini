@@ -2,7 +2,7 @@ name: CI Build
 
 on:
   push:
-    branches: [main, master]
+    branches: ["**"]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.arch }} (IDE + CLI)
+    name: Build ${{ matrix.arch }} (IDE + CLI + Gemini)
     # 固定到 Windows 2022，避免 windows-latest 迁移后改变 VS 生成器环境。
     runs-on: windows-2022
     timeout-minutes: 30
@@ -42,20 +42,29 @@ jobs:
         $version = $match.Matches[0].Groups[1].Value
         "BUILD_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-    # 每个架构只编译一次，共享代码同时生成 IDE 与 CLI 产物。
+    # 每个架构只编译一次，共享代码同时生成 IDE、CLI 与 Gemini 启动器产物。
     - name: 编译并运行回归测试
       shell: pwsh
       run: .\build.ps1 -Clean -Config Release -Arch ${{ matrix.arch }} -RunTests
 
-    - name: 上传 IDE 构建产物
+    - name: 生成完整 Release 压缩包产物
+      shell: pwsh
+      run: |
+        $pkgDir = Join-Path $env:RUNNER_TEMP "ci-packages"
+        .\scripts\package-release.ps1 `
+          -Version "v$($env:BUILD_VERSION)" `
+          -Arch ${{ matrix.arch }} `
+          -OutputDir (Join-Path $env:GITHUB_WORKSPACE "output") `
+          -DestinationDir $pkgDir | Out-Host
+        "PKG_DIR=$pkgDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: 上传 IDE 完整压缩包 (含 setup.bat / gemini-setup.bat / doctor)
       uses: actions/upload-artifact@v7
       with:
         name: antigravity-proxy-v${{ env.BUILD_VERSION }}-ide-win-${{ matrix.arch }}
-        path: |
-          output/ide/**
-          output/config-web.html
-          output/使用说明.md
+        path: ${{ env.PKG_DIR }}/antigravity-proxy-v${{ env.BUILD_VERSION }}-ide-win-${{ matrix.arch }}.zip
         if-no-files-found: error
+        compression-level: 0
         retention-days: 7
 
     # IDE 插件单独上传一份，便于直接下载测试（VSIX 已是压缩包，不再二次压缩）
@@ -63,18 +72,16 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: antigravity-proxy-v${{ env.BUILD_VERSION }}-ide-extension-win-${{ matrix.arch }}
-        path: output/ide/antigravity-proxy.vsix
+        path: ${{ env.PKG_DIR }}/antigravity-proxy-v${{ env.BUILD_VERSION }}-ide-extension-win-${{ matrix.arch }}.vsix
         if-no-files-found: error
         compression-level: 0
         retention-days: 7
 
-    - name: 上传 CLI 构建产物
+    - name: 上传 CLI 完整压缩包
       uses: actions/upload-artifact@v7
       with:
         name: antigravity-proxy-v${{ env.BUILD_VERSION }}-cli-win-${{ matrix.arch }}
-        path: |
-          output/cli/**
-          output/config-web.html
-          output/使用说明.md
+        path: ${{ env.PKG_DIR }}/antigravity-proxy-v${{ env.BUILD_VERSION }}-cli-win-${{ matrix.arch }}.zip
         if-no-files-found: error
+        compression-level: 0
         retention-days: 7

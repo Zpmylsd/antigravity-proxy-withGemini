@@ -59,8 +59,8 @@ jobs:
           $normalized = $tag
           if ($normalized.StartsWith("v")) { $normalized = $normalized.Substring(1) }
         }
-        if ($normalized -notmatch '^\d+\.\d+(?:\.\d+)?$') {
-          Write-Error "发布版本格式错误: $normalized（应为 1.2 或 1.2.3）"
+        if ($normalized -notmatch '^\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$') {
+          Write-Error "发布版本格式错误: $normalized（应为 1.2、1.2.3 或 1.2.3-beta.1）"
           exit 1
         }
         "release_tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -156,6 +156,7 @@ jobs:
   # （GitHub 会抑制由 GITHUB_TOKEN 创建 release 所触发的后续 workflow）。
   publish-openvsx:
     name: Publish Open VSX
+    if: ${{ github.repository == 'yuaotian/antigravity-proxy' && !contains(needs.build.outputs.release_tag, '-') }}
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 15
@@ -461,6 +462,7 @@ jobs:
         tag_name: ${{ needs.build.outputs.release_tag }}
         name: ${{ needs.build.outputs.release_tag }}
         target_commitish: ${{ github.sha }}
+        prerelease: ${{ contains(needs.build.outputs.release_tag, '-') }}
         files: |
           release-assets/*.zip
           release-assets/*.vsix
@@ -468,8 +470,9 @@ jobs:
         fail_on_unmatched_files: true
         body: ${{ steps.changelog.outputs.body }}
 
-    # 将版本号同步回 build.ps1 并提交到仓库
+    # 将版本号同步回 build.ps1 并提交到仓库（预发布测试版跳过写回默认分支）
     - name: 同步版本号到仓库
+      if: ${{ !contains(needs.build.outputs.release_tag, '-') }}
       shell: bash
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
