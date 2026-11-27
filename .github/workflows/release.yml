@@ -470,9 +470,9 @@ jobs:
         fail_on_unmatched_files: true
         body: ${{ steps.changelog.outputs.body }}
 
-    # 将版本号同步回 build.ps1 并提交到仓库（预发布测试版跳过写回默认分支）
+    # 将版本号同步回 build.ps1 并提交到仓库（预发布测试版或分支测试发版跳过写回默认分支）
     - name: 同步版本号到仓库
-      if: ${{ !contains(needs.build.outputs.release_tag, '-') }}
+      if: ${{ !contains(needs.build.outputs.release_tag, '-') && (github.event_name != 'workflow_dispatch' || github.ref_name == 'main') }}
       shell: bash
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

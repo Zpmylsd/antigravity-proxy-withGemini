@@ -837,8 +837,9 @@ if (Test-Path $extSrc) {
     Copy-Item -LiteralPath $acpPayloadSrc -Destination $payloadDir -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "LICENSE.txt") -Destination (Join-Path $extRoot "LICENSE.txt") -Force
 
-    # 4) 版本号：插件要求 semver（2.5 → 2.5.0）
-    $extVersion = if ($ExtensionVersion) { $ExtensionVersion } elseif ($Version -match '^\d+\.\d+$') { "$Version.0" } else { $Version }
+    # 4) 版本号：插件要求纯数字 semver（2.5 → 2.5.0；2.6.7-gemini.1 → 2.6.7）
+    $baseSemver = ($Version -replace '-.*$', '')
+    $extVersion = if ($ExtensionVersion) { $ExtensionVersion } elseif ($baseSemver -match '^\d+\.\d+$') { "$baseSemver.0" } else { $baseSemver }
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     $pkgPath = Join-Path $extSrc "package.json"
     $pkgText = [IO.File]::ReadAllText($pkgPath, $utf8NoBom)
